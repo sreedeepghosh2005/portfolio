@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Redline Coast</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: one arcade cabinet, centred. Marquee on top, a 16:9 CRT in the middle, a control deck below. */
+:root{
+  color-scheme:dark;
+  --void:#0b0a1a;      /* room behind the cabinet */
+  --bezel:#1b1836;     /* cabinet plastic */
+  --bezel-hi:#2d2958;  /* cabinet edge light */
+  --ink:#f3efe0;       /* text */
+  --dim:#9a95c4;       /* quiet text */
+  --hot:#ff3d6e;       /* marquee red */
+  --sun:#ffc93c;       /* HUD yellow */
+  --teal:#2fd6c3;      /* go / good */
+  --display:"Press Start 2P","Courier New",monospace;
+  --body:"VT323","Courier New",monospace;
+}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{
+  background:var(--void);color:var(--ink);font-family:var(--body);font-size:20px;line-height:1.2;
+  padding-block:16px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  box-sizing:border-box;display:flex;justify-content:center;align-items:flex-start;
+}
+.cab{width:100%;max-width:980px;display:flex;flex-direction:column;gap:12px}
+.marquee{
+  display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px 16px;
+  background:var(--bezel);border:3px solid var(--bezel-hi);padding:12px 16px;
+}
+.marquee h1{
+  margin:0;font-family:var(--display);font-weight:400;font-size:clamp(16px,3.6vw,30px);letter-spacing:.04em;
+  color:var(--hot);text-shadow:3px 3px 0 #5a0f2a;text-wrap:balance;
+}
+.marquee p{margin:0;color:var(--dim);font-size:20px;letter-spacing:.06em;text-transform:uppercase}
+.crt{
+  position:relative;container-type:inline-size;background:#000;border:6px solid var(--bezel);
+  outline:3px solid var(--bezel-hi);aspect-ratio:16/9;max-width:100%;overflow:hidden;touch-action:none;
+  user-select:none;-webkit-user-select:none;
+}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.scan{position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.16) 2px 3px)}
+.hud{position:absolute;inset:0;pointer-events:none;font-family:var(--display);color:var(--sun);
+  text-shadow:.3cqw .3cqw 0 #000;font-size:1.9cqw;font-variant-numeric:tabular-nums}
+.hud div{position:absolute}
+.hud small{display:block;font-size:1.3cqw;color:var(--ink);margin-bottom:.6cqw;letter-spacing:.08em}
+#hTime{top:3cqw;left:50%;transform:translateX(-50%);text-align:center;font-size:3.4cqw}
+#hScore{top:3cqw;left:3cqw}
+#hLap{top:3cqw;right:3cqw;text-align:right}
+#hSpeed{bottom:3cqw;right:3cqw;text-align:right;font-size:3.2cqw}
+#hSpeed em{font-style:normal;font-size:1.3cqw;color:var(--ink)}
+#hGear{bottom:8.6cqw;right:3cqw;font-size:1.4cqw;color:var(--teal)}
+#hTime.low{color:var(--hot)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2.2cqw;text-align:center;font-family:var(--display);pointer-events:none;padding:4cqw}
+#msg{font-size:3.6cqw;color:var(--ink);text-shadow:.4cqw .4cqw 0 #000}
+#panel{pointer-events:auto;cursor:pointer;background:rgba(11,10,26,.72)}
+#panel h2{margin:0;font-weight:400;font-size:6cqw;color:var(--hot);text-shadow:.5cqw .5cqw 0 #5a0f2a;line-height:1.25}
+#panel p{margin:0;font-size:1.7cqw;line-height:1.8;color:var(--ink)}
+#panel .go{color:var(--sun);font-size:2.2cqw}
+#panel .best{color:var(--teal)}
+@media (prefers-reduced-motion:no-preference){#panel .go{animation:blink 1s steps(1) infinite}}
+@keyframes blink{50%{opacity:0}}
+.deck{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px 20px;
+  background:var(--bezel);border:3px solid var(--bezel-hi);padding:10px 16px}
+.keys{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--dim)}
+.keys b{font-weight:400;color:var(--ink);border:2px solid var(--bezel-hi);padding:0 6px;margin-right:6px}
+button{font-family:var(--display);font-size:11px;color:var(--ink);background:var(--void);
+  border:2px solid var(--bezel-hi);padding:10px 12px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+button:hover{border-color:var(--sun)}
+button:focus-visible,#panel:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button[aria-pressed="true"]{color:var(--void);background:var(--teal);border-color:var(--teal)}
+.pad{display:none;justify-content:space-between;gap:12px}
+.pad div{display:flex;gap:10px}
+.pad button{font-size:14px;min-width:68px;min-height:60px}
+.pad button.on{background:var(--sun);color:var(--void)}
+#bGas{border-color:var(--teal)} #bBrake{border-color:var(--hot)}
+@media (pointer:coarse){.pad{display:flex}.keys{display:none}}
+</style>
+
+<style>
+/* Standalone page: no outer margin, and the cabinet shrinks so it fits the window height without scrolling. */
+body{margin:0}
+.cab{max-width:min(980px,calc((100vh - 245px) * 16 / 9))}
+/* Short windows (the portfolio game window on a laptop): drop the subtitle and tighten the spacing. */
+@media (max-height:700px){body{padding-block:8px}.cab{gap:8px;max-width:min(980px,calc((100vh - 225px) * 16 / 9))}.marquee{padding:8px 12px}.marquee p{display:none}}
+@media (max-width:700px){.cab{max-width:100%}}
+</style>
+</head>
+<body>
+<div class="cab">
+  <header class="marquee">
+    <h1>REDLINE COAST</h1>
+    <p>3 laps &middot; 9 checkpoints &middot; beat the clock</p>
+  </header>
+
+  <div class="crt" id="crt">
+    <canvas id="screen" width="384" height="216" aria-label="Race view"></canvas>
+    <div class="scan"></div>
+    <div class="hud" id="hud" hidden>
+      <div id="hScore"><small>SCORE</small><span id="vScore">000000</span></div>
+      <div id="hTime"><small>TIME</small><span id="vTime">35</span></div>
+      <div id="hLap"><small>LAP</small><span id="vLap">1/3</span></div>
+      <div id="hGear">GEAR <span id="vGear">1</span></div>
+      <div id="hSpeed"><span id="vSpeed">0</span> <em>KM/H</em></div>
+    </div>
+    <div class="center"><div id="msg"></div></div>
+    <div class="center" id="panel" tabindex="0" role="button" aria-label="Start the race">
+      <h2 id="pTitle">REDLINE<br>COAST</h2>
+      <p id="pBody">Reach each checkpoint before the clock hits zero.<br>Lift off in the sharp bends. Stay off the grass.</p>
+      <p class="go" id="pGo">PRESS ENTER OR TAP TO START</p>
+      <p class="best" id="pBest"></p>
+    </div>
+  </div>
+
+  <div class="pad" aria-label="Touch controls">
+    <div><button id="bLeft" aria-label="Steer left">&#9664;</button><button id="bRight" aria-label="Steer right">&#9654;</button></div>
+    <div><button id="bBrake">BRAKE</button><button id="bGas">GAS</button></div>
+  </div>
+
+  <footer class="deck">
+    <ul class="keys">
+      <li><b>&uarr;</b>gas</li><li><b>&darr;</b>brake</li><li><b>&larr; &rarr;</b>steer</li><li><b>ENTER</b>start</li><li><b>M</b>sound</li>
+    </ul>
+    <button id="bSound" aria-pressed="false">SOUND OFF</button>
+  </footer>
+</div>
+
+<script>
+(() => {
+"use strict";
+const cv = document.getElementById("screen"), ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+ctx.imageSmoothingEnabled = false;
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ── constants ────────────────────────────────────────────────────────────
+const SEG = 200, ROADW = 2000, LANES = 3, DRAW = 150, CAMH = 1000;
+const CAMD = 1 / Math.tan((100 / 2) * Math.PI / 180), PLAYERZ = CAMH * CAMD;
+const MAXS = SEG * 60, ACCEL = MAXS / 5, BRAKE = -MAXS, DECEL = -MAXS / 5, OFF_DECEL = -MAXS / 2, OFF_LIMIT = MAXS / 4;
+const TOPKMH = 290, LAPS = 3, START_TIME = 35, CP_BONUS = 21, GATE = 8;
+const CARW = 520 / ROADW; // car width, in road half-widths
+
+// ── small helpers ────────────────────────────────────────────────────────
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const easeIn = (a, b, t) => a + (b - a) * t * t;
+const easeInOut = (a, b, t) => a + (b - a) * (-Math.cos(t * Math.PI) / 2 + 0.5);
+let seed = 1994;
+const rnd = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const overlap = (x1, w1, x2, w2, pct = 1) => { const h = pct / 2; return !(x1 + w1 * h < x2 - w2 * h || x1 - w1 * h > x2 + w2 * h); };
+
+// ── sprites, drawn once into small canvases ──────────────────────────────
+function mk(w, h, fn) { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); fn((x, y, ww, hh, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), ww, hh); }, g); return c; }
+function carSprite(body, dark, lean = 0, wing = false) {
+  return mk(50, 28, (r) => {
+    r(4, 25, 42, 3, "rgba(0,0,0,.4)");
+    r(5 - lean, 18, 8, 8, "#0c0c10"); r(37 - lean, 18, 8, 8, "#0c0c10");
+    r(3, 12, 44, 9, body); r(3, 19, 44, 3, dark);
+    r(10 + lean, 4, 30, 9, body); r(13 + lean, 6, 24, 6, "#16223f"); r(15 + lean, 7, 7, 1, "#8fd");
+    r(5, 14, 9, 3, "#ff3030"); r(36, 14, 9, 3, "#ff3030"); r(21, 15, 8, 3, "#e8e8e8");
+    if (wing) { r(6 + lean, 9, 38, 2, dark); r(9 + lean, 11, 2, 2, dark); r(39 + lean, 11, 2, 2, dark); }
+  });
+}
+const truckSprite = (box, stripe) => mk(50, 40, (r) => {
+  r(4, 37, 42, 3, "rgba(0,0,0,.4)"); r(6, 30, 9, 8, "#0c0c10"); r(35, 30, 9, 8, "#0c0c10");
+  r(5, 2, 40, 28, box); r(5, 14, 40, 5, stripe); r(5, 28, 40, 4, "#333");
+  r(7, 30, 6, 2, "#ff3030"); r(37, 30, 6, 2, "#ff3030"); r(21, 31, 8, 3, "#e8e8e8");
+});
+const palm = mk(40, 72, (r) => {
+  for (let y = 71; y >= 22; y--) r(18 + Math.sin(y / 9) * 2, y, 4, 1, y % 5 ? "#7a4a1e" : "#5c3613");
+  for (let k = 0; k < 8; k++) { const a = Math.PI * (1.05 + k * 0.128) + (k % 2 ? 0.05 : 0); for (let t = 0; t < 20; t++) r(19 + Math.cos(a) * t, 22 + Math.sin(a) * t * 0.6 + t * t * 0.04, 3, 2, t % 4 < 2 ? "#22a552" : "#157a3a"); }
+});
+const board = (bg, fg, line1, line2) => mk(72, 48, (r, g) => {
+  r(10, 30, 4, 18, "#444"); r(58, 30, 4, 18, "#444"); r(0, 0, 72, 32, fg); r(2, 2, 68, 28, bg);
+  g.fillStyle = fg; g.font = "bold 10px monospace"; g.textAlign = "center"; g.fillText(line1, 36, 14); g.font = "8px monospace"; g.fillText(line2, 36, 25);
+});
+const chevron = (left) => mk(24, 30, (r) => {
+  r(10, 20, 4, 10, "#555"); r(0, 0, 24, 20, "#111"); r(2, 2, 20, 16, "#ffc93c");
+  for (let i = 0; i < 7; i++) { const x = left ? 14 - i : 8 + i; r(x, 3 + i, 4, 1, "#111"); r(x, 16 - i, 4, 1, "#111"); }
+});
+const gate = (text, col) => mk(160, 60, (r, g) => {
+  r(0, 0, 6, 60, "#c9c9d6"); r(154, 0, 6, 60, "#c9c9d6"); r(0, 0, 160, 18, col);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { if ((i + j) % 2) { r(8 + i * 4, 1 + j * 4, 4, 4, "#fff"); r(136 + i * 4, 1 + j * 4, 4, 4, "#fff"); } }
+  g.fillStyle = "#fff"; g.font = "bold 11px monospace"; g.textAlign = "center"; g.fillText(text, 80, 13);
+});
+const SPR = {
+  player: [carSprite("#e8242f", "#8e0f1a", -3, true), carSprite("#e8242f", "#8e0f1a", 0, true), carSprite("#e8242f", "#8e0f1a", 3, true)],
+  cars: [carSprite("#2f7bff", "#173f91"), carSprite("#ffc93c", "#9a7410"), carSprite("#f3efe0", "#8d8a7c"), carSprite("#2fd6c3", "#167a6f"), carSprite("#b05cff", "#5c2a91"),
+         truckSprite("#dfe3ea", "#2f7bff"), truckSprite("#f2d9a0", "#e8242f")],
+  palm, chevL: chevron(true), chevR: chevron(false),
+  boards: [board("#10244a", "#ffc93c", "OCTANE 98", "next 2 km"), board("#3a0f2a", "#2fd6c3", "RADIO 94.6", "all night"), board("#0f3a2a", "#f3efe0", "PIT STOP", "tyres + tea")],
+  gateCp: gate("CHECKPOINT", "#2f7bff"), gateFin: gate("START / FINISH", "#e8242f"),
+};
+
+// ── the track ────────────────────────────────────────────────────────────
+const segs = [];
+const lastY = () => (segs.length ? segs[segs.length - 1].p2.wy : 0);
+function addSeg(curve, y) { const n = segs.length; segs.push({ i: n, p1: { wy: lastY(), wz: n * SEG }, p2: { wy: y, wz: (n + 1) * SEG }, curve, sprites: [], cars: [], alt: Math.floor(n / 3) % 2, clip: 0 }); }
+function road(enter, hold, leave, curve, hill) {
+  const sy = lastY(), ey = sy + hill * SEG, tot = enter + hold + leave;
+  for (let n = 0; n < enter; n++) addSeg(easeIn(0, curve, n / enter), easeInOut(sy, ey, n / tot));
+  for (let n = 0; n < hold; n++) addSeg(curve, easeInOut(sy, ey, (enter + n) / tot));
+  for (let n = 0; n < leave; n++) addSeg(easeInOut(curve, 0, n / leave), easeInOut(sy, ey, (enter + hold + n) / tot));
+}
+[ [30, 60, 30, 0, 0], [50, 70, 50, 2, 25], [40, 50, 40, 0, -15], [50, 60, 50, -3, 20], [30, 80, 30, 0, 40],
+  [40, 40, 40, 4, -30], [40, 40, 40, -4, 0], [60, 100, 60, 1, -40], [30, 60, 30, 0, 30], [50, 50, 50, -2, -30],
+  [40, 70, 40, 3, 35], [30, 30, 30, 0, 0], [40, 50, 40, -4, -20], [50, 90, 50, 2, 45], [40, 40, 40, 0, -45],
+  [40, 60, 40, -3, 0], [40, 50, 40, 4, 25], [60, 120, 60, -1, -25], [40, 40, 40, 3, 0], [40, 40, 40, -3, 20],
+  [50, 100, 50, 0, 0], [50, 60, 50, 2, 0],
+].forEach((r) => road(...r));
+road(40, 80, 40, 0, -lastY() / SEG); // back to the height of the start
+const TRACK = segs.length * SEG, THIRD = Math.floor(segs.length / 3);
+const segAt = (z) => segs[Math.floor((((z % TRACK) + TRACK) % TRACK) / SEG)];
+
+// roadside
+for (let n = 20; n < segs.length; n += 4) {
+  const s = segs[n], sharp = Math.abs(s.curve) >= 3;
+  if (sharp && n % 8 === 0) { const side = s.curve > 0 ? -1 : 1; s.sprites.push({ c: s.curve > 0 ? SPR.chevR : SPR.chevL, o: side * 1.15, ww: 420 }); continue; }
+  if (rnd() < 0.55) { const side = rnd() < 0.5 ? -1 : 1; s.sprites.push({ c: SPR.palm, o: side * (1.25 + rnd() * 2.2), ww: 900 }); }
+  if (n % 180 === 60) s.sprites.push({ c: SPR.boards[(n / 180 | 0) % 3], o: (n % 360 ? 1 : -1) * 1.3, ww: 1500 });
+}
+for (let k = 0; k < 3; k++) segs[GATE + k * THIRD].sprites.push({ c: k ? SPR.gateCp : SPR.gateFin, o: 0, ww: 4700, mid: true });
+
+// ── stage colours: afternoon, dusk, night ────────────────────────────────
+const PAL = [
+  { name: "AFTERNOON", sky: ["#1e6fd9", "#2f83e6", "#4a9bf0", "#6cb3f5", "#93caf7", "#b9def8", "#dcecf2", "#f5f0d8"], sun: "#fff6c2", far: "#6f8fc4", near: "#3f6b8f",
+    grass: ["#2f9e44", "#2a8f3e"], road: ["#6b6b73", "#63636b"], rumble: ["#e8e8e8", "#d32f2f"], lane: "#e8e8e8", fog: "#cfe3ea" },
+  { name: "DUSK", sky: ["#2a1b5c", "#4a2273", "#7a2a80", "#b03a7c", "#de5a6a", "#f58a55", "#fbb55a", "#ffd98a"], sun: "#ffe28a", far: "#6a2f6e", near: "#3d1f52",
+    grass: ["#7a6a2a", "#6e5f26"], road: ["#5a5560", "#524d58"], rumble: ["#f0d9b0", "#b8372f"], lane: "#f0d9b0", fog: "#f0a868" },
+  { name: "NIGHT", sky: ["#05061a", "#080a26", "#0b0f33", "#0f1540", "#141c4d", "#1a2459", "#232e66", "#2d3a73"], sun: "#e9ecff", far: "#0b0f2b", near: "#070919",
+    grass: ["#0f3a34", "#0c322d"], road: ["#3a3a48", "#343441"], rumble: ["#c9c9d6", "#7a2a80"], lane: "#c9c9d6", fog: "#141c4d" },
+];
+// far and near skyline tiles, one pair per stage. The night one is a city.
+function ridge(col, amp, base, f1, f2) { return mk(W, 64, (r) => { for (let x = 0; x < W; x += 2) { const t = (x / W) * Math.PI * 2; const h = Math.round((base + amp * Math.sin(t * f1 + 1) + amp * 0.5 * Math.sin(t * f2 + 2) + amp * 0.25 * Math.sin(t * 17)) / 2) * 2; r(x, 64 - h, 2, h, col); } }); }
+function city(col) { return mk(W, 64, (r) => { let x = 0; while (x < W) { const w = 10 + (rnd() * 4 | 0) * 4, h = 14 + (rnd() * 10 | 0) * 4; r(x, 64 - h, w, h, col); for (let wy = 64 - h + 3; wy < 60; wy += 5) for (let wx = x + 2; wx < x + w - 2; wx += 4) if (rnd() < 0.35) r(wx, wy, 2, 2, rnd() < 0.8 ? "#ffc93c" : "#2fd6c3"); x += w + 2; } }); }
+PAL.forEach((p, i) => { p.farT = i === 2 ? city(p.far) : ridge(p.far, 12, 34, 3, 7); p.nearT = ridge(p.near, 7, 16, 5, 11); });
+const STARS = Array.from({ length: 60 }, () => [rnd() * W | 0, rnd() * 100 | 0]);
+
+// ── game state ───────────────────────────────────────────────────────────
+let state = "attract", pos = 0, speed = 0, px = 0, dist = 0, timeLeft = START_TIME, raceTime = 0, score = 0;
+let nextK = 1, lap = 1, stage = 0, skyOff = 0, countT = 0, msgT = 0, steer = 0, bump = 0, best = 0;
+const keys = { left: false, right: false, gas: false, brake: false };
+const cars = [];
+try { best = Number(localStorage.getItem("redline-coast-best")) || 0; } catch (e) { best = 0; }
+
+function resetCars() {
+  segs.forEach((s) => (s.cars.length = 0)); cars.length = 0;
+  for (let n = 0; n < 70; n++) {
+    const lane = (rnd() * LANES | 0) - 1, z = (30 + rnd() * (segs.length - 40) | 0) * SEG + rnd() * SEG;
+    const big = rnd() < 0.18, c = big ? SPR.cars[5 + (rnd() * 2 | 0)] : SPR.cars[rnd() * 5 | 0];
+    const car = { o: lane * 0.66, z, c, s: MAXS * (big ? 0.22 + rnd() * 0.1 : 0.3 + rnd() * 0.25), base: 0 };
+    car.base = car.s; cars.push(car); segAt(z).cars.push(car);
+  }
+}
+function resetRace() {
+  pos = 0; speed = 0; px = 0; dist = 0; timeLeft = START_TIME; raceTime = 0; score = 0; nextK = 1; lap = 1; stage = 0; skyOff = 0;
+  seed = 7; resetCars();
+}
+function startRace() {
+  resetRace(); state = "count"; countT = 3.4; $("panel").hidden = true; $("hud").hidden = false; say(""); audioInit();
+}
+function say(text, secs = 2) { $("msg").innerHTML = text; msgT = secs; }
+function endRace(finished) {
+  state = finished ? "finish" : "over";
+  if (finished) score += Math.floor(timeLeft * 100);
+  const final = Math.floor(score), isBest = final > best;
+  if (isBest) { best = final; try { localStorage.setItem("redline-coast-best", String(best)); } catch (e) { /* no storage: the score is kept for this visit only */ } }
+  const m = Math.floor(raceTime / 60), s = (raceTime % 60).toFixed(1).padStart(4, "0");
+  $("pTitle").innerHTML = finished ? "FINISH" : "OUT OF<br>TIME";
+  $("pBody").innerHTML = (finished ? `RACE TIME ${m}'${s}"<br>` : `LAP ${lap} OF ${LAPS}<br>`) + `SCORE ${String(final).padStart(6, "0")}` + (isBest ? "<br>NEW BEST" : "");
+  $("pGo").textContent = "PRESS ENTER OR TAP TO RACE AGAIN";
+  showBest(); $("panel").hidden = false; say("");
+}
+function showBest() { $("pBest").textContent = best ? "BEST " + String(best).padStart(6, "0") : ""; }
+
+// ── update ───────────────────────────────────────────────────────────────
+function updateCars(dt) {
+  for (const car of cars) {
+    const from = segAt(car.z);
+    // do not drive through a slower car in the same lane
+    car.s = car.base;
+    for (let k = 1; k < 5; k++) { const ahead = segs[(from.i + k) % segs.length]; for (const o of ahead.cars) if (o !== car && o.o === car.o && o.s < car.s) car.s = o.s; }
+    car.z = (car.z + dt * car.s) % TRACK;
+    const to = segAt(car.z);
+    if (from !== to) { from.cars.splice(from.cars.indexOf(car), 1); to.cars.push(car); }
+  }
+}
+function update(dt) {
+  if (msgT > 0 && (msgT -= dt) <= 0) $("msg").textContent = "";
+  updateCars(dt);
+  const pseg = segAt(pos + PLAYERZ), sp = speed / MAXS, dx = dt * 2 * sp;
+  let gas = false, brake = false; steer = 0;
+
+  if (state === "attract") { speed = calm ? 0 : MAXS * 0.55; px = lerp(px, 0, 0.05); }
+  else if (state === "count") {
+    const before = Math.ceil(countT - 0.4); countT -= dt; const now = Math.ceil(countT - 0.4);
+    if (now !== before || $("msg").textContent === "") { say(now > 0 ? String(now) : "GO!", 1); beep(now > 0 ? 440 : 880, now > 0 ? 0.12 : 0.4); }
+    if (countT <= 0.4) state = "race";
+  } else if (state === "race") {
+    const live = timeLeft > 0;
+    gas = live && keys.gas; brake = live && keys.brake;
+    if (keys.left) { px -= dx; steer = -1; } else if (keys.right) { px += dx; steer = 1; }
+    if (live) { timeLeft = Math.max(0, timeLeft - dt); raceTime += dt; if (timeLeft === 0) say("TIME UP", 3); }
+    else if (speed < 60) return endRace(false);
+  } else { brake = true; }
+
+  if (state !== "attract") {
+    px -= dx * sp * pseg.curve * 0.3; // the bend pushes the car outward
+    speed += (gas ? ACCEL : brake ? BRAKE : DECEL) * dt;
+    if (Math.abs(px) > 1) {
+      if (speed > OFF_LIMIT) speed += OFF_DECEL * dt;
+      for (const s of pseg.sprites) { // hit a palm, a sign or a billboard
+        if (s.mid) continue; const sw = s.ww / ROADW;
+        if (overlap(px, CARW, s.o + Math.sign(s.o) * sw / 2, sw)) { speed = MAXS / 6; pos = (pseg.p1.wz - PLAYERZ + TRACK) % TRACK; bump = 0.25; beep(90, 0.2, "square"); break; }
+      }
+    }
+    for (const car of pseg.cars) { // run into the back of traffic
+      if (speed > car.s && overlap(px, CARW, car.o, CARW, 0.85)) { speed = car.s * (car.s / speed); pos = (car.z - PLAYERZ - 20 + TRACK) % TRACK; bump = 0.25; beep(120, 0.15, "square"); break; }
+    }
+    px = clamp(px, -2.6, 2.6); speed = clamp(speed, 0, MAXS);
+  }
+  const moved = dt * speed;
+  pos = (pos + moved) % TRACK; skyOff += pseg.curve * (speed / MAXS) * dt * 0.06; if (bump > 0) bump -= dt;
+
+  if (state === "race") {
+    dist += moved; if (Math.abs(px) <= 1) score += moved / 120;
+    if (dist + PLAYERZ >= GATE * SEG + nextK * (TRACK / 3)) {
+      if (nextK === LAPS * 3) return endRace(true);
+      timeLeft += CP_BONUS; score += 500; beep(660, 0.1); setTimeout(() => beep(990, 0.25), 110);
+      if (nextK % 3 === 0) { lap++; stage = Math.min(2, lap - 1); say(lap === LAPS ? "FINAL LAP<br>" + PAL[stage].name : "LAP " + lap + "<br>" + PAL[stage].name, 2.5); }
+      else say("CHECKPOINT<br>+" + CP_BONUS + " SEC", 2);
+      nextK++;
+    }
+  }
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────
+function proj(p, camX, camY, camZ) {
+  p.cz = p.wz - camZ; p.sc = CAMD / p.cz;
+  p.sx = Math.round(W / 2 - p.sc * camX * W / 2); p.sy = Math.round(H / 2 - p.sc * (p.wy - camY) * H / 2); p.sw = p.sc * ROADW * W / 2;
+}
+function quad(x1, y1, x2, y2, x3, y3, x4, y4, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.closePath(); ctx.fill(); }
+function drawSeg(s, pal, fog) {
+  const a = s.p1, b = s.p2, k = s.alt;
+  ctx.fillStyle = pal.grass[k]; ctx.fillRect(0, b.sy, W, a.sy - b.sy);
+  const r1 = a.sw / 7, r2 = b.sw / 7;
+  quad(a.sx - a.sw - r1, a.sy, a.sx - a.sw, a.sy, b.sx - b.sw, b.sy, b.sx - b.sw - r2, b.sy, pal.rumble[k]);
+  quad(a.sx + a.sw + r1, a.sy, a.sx + a.sw, a.sy, b.sx + b.sw, b.sy, b.sx + b.sw + r2, b.sy, pal.rumble[k]);
+  quad(a.sx - a.sw, a.sy, a.sx + a.sw, a.sy, b.sx + b.sw, b.sy, b.sx - b.sw, b.sy, pal.road[k]);
+  if (k) {
+    const l1 = a.sw / 40, l2 = b.sw / 40, w1 = a.sw * 2 / LANES, w2 = b.sw * 2 / LANES;
+    for (let n = 1; n < LANES; n++) { const x1 = a.sx - a.sw + w1 * n, x2 = b.sx - b.sw + w2 * n; quad(x1 - l1, a.sy, x1 + l1, a.sy, x2 + l2, b.sy, x2 - l2, b.sy, pal.lane); }
+  }
+  if (fog > 0.02) { ctx.globalAlpha = fog; ctx.fillStyle = pal.fog; ctx.fillRect(0, b.sy, W, a.sy - b.sy); ctx.globalAlpha = 1; }
+}
+function drawSprite(c, dw, x, bottom, clip) {
+  const dh = dw * c.height / c.width;
+  if (dw < 1 || dw > W * 3) return;
+  const top = bottom - dh, cut = clip ? Math.max(0, bottom - clip) : 0;
+  if (cut >= dh) return;
+  ctx.drawImage(c, 0, 0, c.width, c.height * (1 - cut / dh), Math.round(x), Math.round(top), Math.round(dw), Math.round(dh - cut));
+}
+function drawSky(pal) {
+  const band = Math.ceil(124 / pal.sky.length);
+  pal.sky.forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(0, i * band, W, band); });
+  if (stage === 2) { ctx.fillStyle = "#e9ecff"; for (const [x, y] of STARS) ctx.fillRect(x, y, 1, 1); }
+  ctx.fillStyle = pal.sun; ctx.beginPath(); ctx.arc(W * 0.72, stage === 1 ? 96 : 44, stage === 2 ? 9 : 15, 0, 7); ctx.fill();
+  const tile = (img, f, base) => { const x = -Math.round((((skyOff * f) % 1) + 1) % 1 * W); ctx.drawImage(img, x, base - 64); ctx.drawImage(img, x + W, base - 64); };
+  tile(pal.farT, 0.4, 124); tile(pal.nearT, 0.9, 128);
+  ctx.fillStyle = pal.grass[0]; ctx.fillRect(0, 128, W, H - 128);
+}
+function render() {
+  const pal = PAL[stage]; drawSky(pal);
+  const base = segAt(pos), bp = (pos % SEG) / SEG, pseg = segAt(pos + PLAYERZ), pp = ((pos + PLAYERZ) % SEG) / SEG;
+  const camY = lerp(pseg.p1.wy, pseg.p2.wy, pp) + CAMH;
+  let maxy = H, x = 0, dx = -(base.curve * bp);
+  for (let n = 0; n < DRAW; n++) {
+    const s = segs[(base.i + n) % segs.length], loop = s.i < base.i ? TRACK : 0;
+    proj(s.p1, px * ROADW - x, camY, pos - loop); proj(s.p2, px * ROADW - x - dx, camY, pos - loop);
+    x += dx; dx += s.curve; s.clip = maxy;
+    if (s.p1.cz <= CAMD || s.p2.sy >= s.p1.sy || s.p2.sy >= maxy) continue;
+    const d = n / DRAW; drawSeg(s, pal, 1 - 1 / Math.exp(d * d * 4)); maxy = s.p2.sy;
+  }
+  for (let n = DRAW - 1; n > 0; n--) {
+    const s = segs[(base.i + n) % segs.length]; if (s.p1.cz <= CAMD) continue;
+    for (const sp of s.sprites) {
+      const dw = sp.ww * s.p1.sc * W / 2, sx = s.p1.sx + s.p1.sc * sp.o * ROADW * W / 2;
+      drawSprite(sp.c, dw, sp.mid ? sx - dw / 2 : sp.o < 0 ? sx - dw : sx, s.p1.sy, s.clip);
+    }
+    for (const car of s.cars) {
+      const t = (car.z % SEG) / SEG, sc = lerp(s.p1.sc, s.p2.sc, t), dw = 520 * (car.c.width / 50) * sc * W / 2;
+      drawSprite(car.c, dw, lerp(s.p1.sx, s.p2.sx, t) + sc * car.o * ROADW * W / 2 - dw / 2, lerp(s.p1.sy, s.p2.sy, t), s.clip);
+    }
+  }
+  if (state !== "attract") {
+    const sp = speed / MAXS, shake = bump > 0 ? (Math.random() * 4 - 2) : (Math.random() < 0.5 ? 1 : 0) * (sp > 0.05 ? 1 : 0);
+    const c = SPR.player[steer + 1];
+    ctx.drawImage(c, Math.round(W / 2 - 50), H - 60 + shake, 100, 56);
+    // rev counter, 12 cells, the last three are the red line
+    const g = Math.min(4, Math.floor(sp * 5)), rev = clamp(sp * 5 - g, 0, 1), lit = Math.round((sp >= 0.999 ? 1 : rev) * 12);
+    for (let i = 0; i < 12; i++) { ctx.fillStyle = i < lit ? (i > 8 ? "#ff3d6e" : "#2fd6c3") : "rgba(0,0,0,.45)"; ctx.fillRect(12 + i * 6, H - 16 - (i > 8 ? 2 : 0), 4, 8 + (i > 8 ? 2 : 0)); }
+    hud(sp, g);
+  }
+}
+const shown = {};
+function put(id, v) { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } }
+function hud(sp, g) {
+  put("vSpeed", String(Math.round(sp * TOPKMH))); put("vGear", String(g + 1));
+  put("vTime", String(Math.ceil(timeLeft))); put("vLap", Math.min(lap, LAPS) + "/" + LAPS); put("vScore", String(Math.floor(score)).padStart(6, "0"));
+  $("hTime").classList.toggle("low", timeLeft < 10);
+  engine(sp, g);
+}
+
+// ── sound: one engine tone and a few beeps ───────────────────────────────
+let ac = null, osc = null, eg = null, soundOn = false;
+function audioInit() {
+  if (ac || !soundOn) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    osc = ac.createOscillator(); osc.type = "sawtooth"; const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 700;
+    eg = ac.createGain(); eg.gain.value = 0; osc.connect(f); f.connect(eg); eg.connect(ac.destination); osc.start();
+  } catch (e) { ac = null; }
+}
+function engine(sp, g) {
+  if (!ac) return;
+  const rev = clamp(sp * 5 - g, 0, 1), on = soundOn && (state === "race" || state === "count");
+  osc.frequency.setTargetAtTime(48 + g * 9 + rev * 85, ac.currentTime, 0.04);
+  eg.gain.setTargetAtTime(on ? 0.05 + (keys.gas ? 0.03 : 0) : 0, ac.currentTime, 0.05);
+}
+function beep(freq, secs, type = "square") {
+  if (!ac || !soundOn) return;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = freq; g.gain.value = 0.06;
+  g.gain.setTargetAtTime(0, ac.currentTime + secs * 0.6, secs * 0.2); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + secs + 0.2);
+}
+function toggleSound() {
+  soundOn = !soundOn; $("bSound").textContent = soundOn ? "SOUND ON" : "SOUND OFF"; $("bSound").setAttribute("aria-pressed", String(soundOn));
+  if (soundOn) { audioInit(); if (ac && ac.state === "suspended") ac.resume(); } else if (eg) eg.gain.setTargetAtTime(0, ac.currentTime, 0.02);
+}
+
+// ── input ────────────────────────────────────────────────────────────────
+const KEYMAP = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right", ArrowUp: "gas", w: "gas", W: "gas", ArrowDown: "brake", s: "brake", S: "brake" };
+const idle = () => state === "attract" || state === "over" || state === "finish";
+addEventListener("keydown", (e) => {
+  if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = true; e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " ") { if (e.target.tagName !== "BUTTON") { e.preventDefault(); if (idle()) startRace(); } }
+  else if (e.key === "m" || e.key === "M") toggleSound();
+});
+addEventListener("keyup", (e) => { if (KEYMAP[e.key]) keys[KEYMAP[e.key]] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+$("panel").addEventListener("click", () => { if (idle()) startRace(); });
+$("bSound").addEventListener("click", toggleSound);
+[["bLeft", "left"], ["bRight", "right"], ["bGas", "gas"], ["bBrake", "brake"]].forEach(([id, k]) => {
+  const b = $(id), set = (v) => (e) => { e.preventDefault(); keys[k] = v; b.classList.toggle("on", v); };
+  b.addEventListener("pointerdown", set(true)); ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, set(false)));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+});
+
+// ── loop ─────────────────────────────────────────────────────────────────
+resetCars(); showBest();
+let last = performance.now(), acc = 0;
+function frame(now) {
+  acc += Math.min(0.1, (now - last) / 1000); last = now;
+  while (acc >= 1 / 60) { update(1 / 60); acc -= 1 / 60; }
+  render(); requestAnimationFrame(frame);
+}
+render(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

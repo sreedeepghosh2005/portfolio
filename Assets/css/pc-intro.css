@@ -290,6 +290,123 @@ html.is-pc-intro body { overflow: hidden; }
 
 /* While chatting, the bottom hint would sit under the panel on narrow screens. */
 #pc-intro.is-chatting .pc-hint { opacity: 0; }
+
+/* Games window, opened from the controller above the tower (Assets/js/pc-intro.js). */
+.pc-game {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(8, 8, 12, .74);
+}
+.pc-game, .pc-game * { cursor: auto; }
+.pc-game-win {
+    display: flex;
+    flex-direction: column;
+    width: min(1000px, 100%);
+    height: min(700px, 100%);
+    background: #FFFDF5;
+    border: 3px solid #000;
+    box-shadow: 8px 8px 0 0 #33FF57;
+}
+.pc-game-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px 8px 14px;
+    background: #33FF57;
+    border-bottom: 3px solid #000;
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 800;
+    color: #121212;
+}
+.pc-game-title { flex: 1; font-size: 15px; }
+.pc-game-back {
+    height: 30px;
+    padding: 0 10px;
+    border: 2px solid #000;
+    background: #FFFDF5;
+    font: inherit;
+    font-size: 12px;
+    box-shadow: 2px 2px 0 0 #000;
+    cursor: pointer;
+}
+.pc-game-back:hover, .pc-game-back:focus-visible { background: #FBFF48; outline: none; }
+.pc-game-back[hidden], .pc-game-menu[hidden] { display: none; }
+.pc-game-menu {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+    padding: 28px;
+    color: #121212;
+}
+.pc-game-pick { margin: 0; font-family: "JetBrains Mono", monospace; font-weight: 800; font-size: 20px; text-align: center; }
+.pc-game-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; }
+.pc-game-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 190px;
+    padding: 22px;
+    text-align: left;
+    color: #121212;
+    background: #fff;
+    border: 3px solid #000;
+    box-shadow: 6px 6px 0 0 #000;
+    font-family: "Space Grotesk", sans-serif;
+    cursor: pointer;
+    transition: translate .12s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.pc-game-card * { cursor: pointer; }
+.pc-game-card b { font-size: 28px; font-weight: 800; line-height: 1; }
+.pc-game-card span { flex: 1; font-size: 16px; line-height: 1.35; }
+.pc-game-card i { font-family: "JetBrains Mono", monospace; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.pc-game-card:hover, .pc-game-card:focus-visible { background: #FBFF48; translate: 3px 3px; box-shadow: 3px 3px 0 0 #000; outline: none; }
+.pc-game-card:nth-child(2):hover, .pc-game-card:nth-child(2):focus-visible { background: #FF70A6; }
+.pc-game-esc { font-size: 10px; letter-spacing: .06em; opacity: .75; }
+.pc-game-close {
+    width: 30px;
+    height: 30px;
+    border: 2px solid #000;
+    background: #FFFDF5;
+    font-weight: 800;
+    box-shadow: 2px 2px 0 0 #000;
+    cursor: pointer;
+}
+.pc-game-close:hover, .pc-game-close:focus-visible { background: #FF70A6; outline: none; }
+.pc-guide-win { width: min(560px, 100%); height: auto; max-height: 100%; }
+.pc-guide-list { list-style: none; margin: 0; padding: 18px; display: grid; gap: 10px; overflow: auto; }
+.pc-guide-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    color: #121212;
+    background: #fff;
+    border: 3px solid #000;
+    box-shadow: 4px 4px 0 0 #000;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 15px;
+}
+.pc-guide-list i { flex: none; width: 18px; height: 18px; border: 2px solid #000; }
+.pc-guide-list b { flex: none; min-width: 118px; font-family: "JetBrains Mono", monospace; font-size: 14px; }
+.pc-game-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #0b0a1a; }
+#pc-intro.is-gaming .pc-hint,
+#pc-intro.is-gaming .pc-skip { opacity: 0; pointer-events: none; }
+/* The custom cursor cannot follow the mouse inside the iframe, so hide it while the game is open. */
+html.is-pc-game #cursor { display: none !important; }
+@media (max-width: 639px) {
+    .pc-game { padding: 0; }
+    .pc-game-win { height: 100%; border-width: 0; box-shadow: none; }
+    .pc-game-esc { display: none; }
+}
 #pc-intro.is-entering .cvb { opacity: 0; pointer-events: none; }
 
 @media (max-width: 639px) {

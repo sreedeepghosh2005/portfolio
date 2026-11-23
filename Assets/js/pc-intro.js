@@ -16,11 +16,18 @@
       is still drawn but does nothing.
    3c. Hovering the plant shows a watering can. Clicking pours water,
       and the plant then grows flowers.
+   3d. Clicking the game controller above the tower opens a list of games
+      (Assets/games/*.html, see GAMES). The picked game runs in an iframe.
+      Esc or X closes it.
    3. Clicking the monitor (or ENTER SITE / the Enter key) moves the camera
       into the screen. Esc skips straight to the site.
    4. finish() removes `is-pc-intro`, sets sessionStorage `sd-pc`, and fires
       `sd:pc-entered`. Assets/js/animations.js waits for that event before it
       plays the hero intro.
+   3e. The yellow ROOM GUIDE poster on the back wall lists all of the above
+      (see GUIDE). Clicking it opens the same list in readable size.
+   5. Clicking the SREEDEEP.exe logo in the nav (#pc-home) removes `sd-pc`
+      and reloads the page, so the room shows again.
    Any failure (no WebGL, CDN down) calls finish() at once, so the site loads.
 
    All textures are drawn on 2D canvases at load time. No image or model files.
@@ -51,6 +58,23 @@ function hasWebGL() {
     } catch (e) {
         return false;
     }
+}
+
+// The SREEDEEP.exe logo in the nav (#pc-home) goes back to the 3D room.
+// It removes `sd-pc` and reloads. The head bootstrap in index.html then shows the intro again.
+// With reduced motion or no WebGL there is no room, so the link keeps its normal jump to the top.
+const homeLink = document.getElementById('pc-home');
+if (homeLink) {
+    homeLink.addEventListener('click', (e) => {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || !hasWebGL()) return;
+        try { sessionStorage.removeItem(STORE_KEY); } catch (err) { return; }
+        e.preventDefault();
+        // Drop any #section from the URL and start at the top, so the site is at the top after the room.
+        history.scrollRestoration = 'manual';
+        history.replaceState(null, '', location.pathname + location.search);
+        window.scrollTo(0, 0);
+        location.reload();
+    });
 }
 
 if (!overlay || !root.classList.contains('is-pc-intro')) {
@@ -417,6 +441,39 @@ async function boot() {
         ctx.fillText('SREEDEEP.exe // 2026', 40, 790);
     });
 
+    // What a visitor can do in the room. Used by the wall poster and by the list it opens.
+    const GUIDE = [
+        ['MONITOR', 'Enter the site', '#33FF57'],
+        ['CONTROLLER', 'Play 2 games', '#FF70A6'],
+        ['FIGURINE', 'Ask about my CV', '#3B82F6'],
+        ['SPEAKER', 'Play music', '#FF9F1C'],
+        ['PLANT', 'Water it', '#33FF57'],
+        ['SREEDEEP.exe', 'Logo on the site: come back here', '#FF70A6'],
+    ];
+    const posterGuideTex = canvasTex(680, 800, (ctx, w, h) => {
+        ctx.fillStyle = '#FBFF48';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#121212';
+        ctx.fillRect(0, 0, w, 150);
+        ctx.fillStyle = '#33FF57';
+        ctx.font = '800 84px "JetBrains Mono", monospace';
+        ctx.fillText('ROOM GUIDE', 36, 102);
+        ctx.fillStyle = '#121212';
+        GUIDE.forEach(([name, what, color], i) => {
+            const y = 190 + i * 92;
+            ctx.fillStyle = '#000'; ctx.fillRect(42, y + 6, 56, 56);
+            ctx.fillStyle = color; ctx.fillRect(36, y, 56, 56);
+            ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeRect(36, y, 56, 56);
+            ctx.fillStyle = '#121212';
+            ctx.font = '800 40px "Space Grotesk", sans-serif';
+            ctx.fillText(name, 116, y + 28);
+            ctx.font = '500 27px "Space Grotesk", sans-serif';
+            ctx.fillText(what, 116, y + 60);
+        });
+        ctx.font = '800 26px "JetBrains Mono", monospace';
+        ctx.fillText('> CLICK THIS POSTER', 36, h - 28);
+    });
+
     const posterNetTex = canvasTex(600, 800, (ctx, w, h) => {
         ctx.fillStyle = '#0c0f14';
         ctx.fillRect(0, 0, w, h);
@@ -715,6 +772,46 @@ async function boot() {
     put(tower, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 12), powerLed), 0.3, TH + 0.005, TD / 2 - 0.15);
 
     /* ================================================================ */
+    /* Game controller above the tower: click it to open the games       */
+    /* ================================================================ */
+    // padSpot cancels the tower's turn, so the controller faces the camera.
+    const padSpot = new THREE.Group();
+    put(tower, padSpot, 0, TH + 0.55, 0.1, -0.55);
+    const pad = new THREE.Group();
+    pad.scale.setScalar(1.45);
+    padSpot.add(pad);
+    const padMat = std(0xf4f4f6, 0.35, 0.05);
+    const padDark = std(0x16171b, 0.5, 0.2);
+    put(pad, rbox(0.56, 0.13, 0.3, padMat, 0.06, 4), 0, 0, 0);
+    [-1, 1].forEach((s) => {
+        put(pad, rbox(0.2, 0.15, 0.38, padMat, 0.07, 4), s * 0.29, -0.01, 0.1, s * -0.28);   // grip
+        put(pad, rbox(0.15, 0.05, 0.06, padDark, 0.02), s * 0.2, 0.02, -0.15);                // bumper
+        put(pad, cyl(0.036, 0.04, 0.035, padDark, 20), s * 0.08, 0.075, 0.075);               // stick
+        put(pad, cyl(0.045, 0.045, 0.014, padDark, 20), s * 0.08, 0.098, 0.075);              // stick cap
+    });
+    put(pad, rbox(0.12, 0.022, 0.04, padDark, 0.008), -0.19, 0.07, -0.035);                   // d-pad
+    put(pad, rbox(0.04, 0.022, 0.12, padDark, 0.008), -0.19, 0.07, -0.035);
+    [[0.046, 0, 0xFF4B4B], [-0.046, 0, 0x4BC8FF], [0, -0.046, 0xFBFF48], [0, 0.046, 0x33FF57]].forEach(([dx, dz, c]) => {
+        put(pad, new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 16), glow(c, 1.5)), 0.19 + dx, 0.072, -0.035 + dz);
+    });
+    const padBar = glow(0x33FF57, 2.5);
+    put(pad, new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.014, 0.022), padBar), 0, 0.064, -0.125);
+    // It floats and moves, and the shadow maps are not redrawn every frame. So it casts no shadow.
+    pad.traverse((o) => { o.castShadow = false; });
+    // An unseen box around the controller. It makes the controller easier to click or tap.
+    put(pad, new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.6), new THREE.MeshBasicMaterial({ visible: false })), 0, 0, 0.03);
+    const padState = { hot: false, grow: 1 };
+    function updatePad(dt, t, hue) {
+        const k = 1 - Math.pow(1 - 0.12, dt * 60);
+        padState.grow = lerp(padState.grow, padState.hot ? 1.18 : 1, k);
+        pad.scale.setScalar(1.45 * padState.grow);
+        pad.position.y = Math.sin(t * 1.6) * 0.05;
+        pad.rotation.x = 1.05 + Math.sin(t * 1.1) * 0.06;
+        pad.rotation.z = Math.sin(t * (padState.hot ? 7 : 0.9)) * (padState.hot ? 0.08 : 0.12);
+        setGlow(padBar, hue + 0.3);
+    }
+
+    /* ================================================================ */
     /* Keyboard, mouse, speaker, mug                                     */
     /* ================================================================ */
     const kb = new THREE.Group();
@@ -959,6 +1056,8 @@ async function boot() {
     }
     poster(posterSiteTex, 1.5, 2.1, 5.0, 2.1, BACK);
     poster(posterNetTex, 1.2, 1.6, -3.15, 2.35, BACK);
+    // Room guide, above the CODE. CREATE. poster. Click it to read the list (see openGuide()).
+    const guide = poster(posterGuideTex, 1.7, 2.0, 5.45, 4.42, BACK);
 
     const BOOK_COLORS = [0x7f1d1d, 0x1e3a8a, 0x14532d, 0x78350f, 0x312e81, 0x9a3412, 0xd6d3d1, 0x111827, 0x854d0e, 0x4c1d95, 0x0f766e, 0xbe123c, 0x334155];
     function bookRow(parent, x0, x1, y, z, depth, maxH) {
@@ -1426,11 +1525,14 @@ async function boot() {
     const canPan = () => pan.max - pan.min > 0.3;
     // Adaptive quality: tick() lowers this cap (and drops bloom) on slow GPUs.
     const quality = { prCap: lowPower ? 1.5 : 2, cooldown: 1.5, acc: 0, frames: 0, lastAvg: 0, done: false };
+    const MAX_PIXELS = 2.5e6;   // a little more than 1920 x 1080
     function fit() {
         const w = innerWidth;
         const h = innerHeight;
         const aspect = w / h;
-        const pr = Math.min(devicePixelRatio, quality.prCap);
+        // Cap the number of drawn pixels. A 4K or retina screen has about 4 times the pixels
+        // of a 1080p screen, and the room's lights and bloom cost GPU time for every pixel.
+        const pr = Math.min(devicePixelRatio, quality.prCap, Math.max(0.6, Math.sqrt(MAX_PIXELS / (w * h))));
         renderer.setPixelRatio(pr);
         renderer.setSize(w, h, false);
         if (composer) {
@@ -1465,12 +1567,12 @@ async function boot() {
         pointer.overCanvas = e.target === canvas;
     };
     const raycaster = new THREE.Raycaster();
-    const hitTargets = [screen, bezel, spkBody, figurine, plant];
+    const hitTargets = [screen, bezel, spkBody, figurine, plant, pad, guide];
     const isIn = (obj, rootObj) => {
         for (let o = obj; o; o = o.parent) if (o === rootObj) return true;
         return false;
     };
-    // Returns 'monitor', 'speaker', 'bot', 'plant' or null for the nearest thing under the pointer.
+    // Returns 'monitor', 'speaker', 'bot', 'plant', 'game', 'guide' or null for the nearest thing under the pointer.
     const pickTarget = () => {
         raycaster.setFromCamera(pointer.ndc, camera);
         const hit = raycaster.intersectObjects(hitTargets, true)[0];
@@ -1478,6 +1580,8 @@ async function boot() {
         if (isIn(hit.object, spkBody)) return 'speaker';
         if (isIn(hit.object, figurine)) return 'bot';
         if (isIn(hit.object, plant)) return 'plant';
+        if (isIn(hit.object, pad)) return 'game';
+        if (isIn(hit.object, guide)) return 'guide';
         return 'monitor';
     };
 
@@ -1494,6 +1598,114 @@ async function boot() {
             onTalk: (talking) => { fig.talking = talking; },
         })
         : null;
+
+    /* ================================================================ */
+    /* Games (Assets/games/*.html), opened from the controller.          */
+    /* Each game runs in an iframe, so its CSS and JS stay separate.     */
+    /* ================================================================ */
+    const GAMES = [
+        { id: 'type-garden', name: 'TYPE GARDEN', file: 'TYPE_GARDEN.exe', src: 'Assets/games/type-garden.html?v=1',
+          about: 'Type words to plant flowers. Pull the weeds before they finish typing.', keys: 'KEYBOARD' },
+        { id: 'redline-coast', name: 'REDLINE COAST', file: 'REDLINE_COAST.exe', src: 'Assets/games/redline-coast.html?v=1',
+          about: 'Arcade racing. 3 laps, 9 checkpoints. Beat the clock.', keys: 'ARROW KEYS OR TOUCH' },
+    ];
+    const game = { open: false, box: null };
+    // Shows the list of games inside the game window.
+    function showGameMenu() {
+        const { box } = game;
+        const old = box.querySelector('.pc-game-frame');
+        if (old) old.remove();
+        box.querySelector('.pc-game-title').textContent = 'GAMES.exe';
+        box.querySelector('.pc-game-back').hidden = true;
+        const menu = box.querySelector('.pc-game-menu');
+        menu.hidden = false;
+        menu.querySelector('button').focus();
+    }
+    // Loads one game from GAMES into an iframe inside the game window.
+    function playGame(g) {
+        const { box } = game;
+        box.querySelector('.pc-game-menu').hidden = true;
+        box.querySelector('.pc-game-title').textContent = g.file;
+        box.querySelector('.pc-game-back').hidden = false;
+        const frame = document.createElement('iframe');
+        frame.className = 'pc-game-frame';
+        frame.title = g.name;
+        frame.src = g.src;
+        frame.addEventListener('load', () => {
+            // Keys typed in the game do not reach this page. Listen for Esc inside the iframe.
+            try {
+                frame.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeGame(); });
+                frame.contentWindow.focus();
+            } catch (err) { /* the X button still closes the game */ }
+        });
+        box.querySelector('.pc-game-win').appendChild(frame);
+    }
+    function openGame() {
+        if (game.open || entering || finished) return;
+        if (cvBot) cvBot.close();
+        game.open = true;
+        const box = document.createElement('div');
+        box.className = 'pc-game';
+        box.innerHTML =
+            '<div class="pc-game-win" role="dialog" aria-label="Games">' +
+            '<div class="pc-game-head"><button class="pc-game-back" type="button" hidden>&larr; GAMES</button>' +
+            '<span class="pc-game-title">GAMES.exe</span>' +
+            '<span class="pc-game-esc">ESC TO CLOSE</span>' +
+            '<button class="pc-game-close" type="button" aria-label="Close the games window">X</button></div>' +
+            '<div class="pc-game-menu"><p class="pc-game-pick">&gt; PICK A GAME</p><div class="pc-game-cards">' +
+            GAMES.map((g) =>
+                `<button class="pc-game-card" type="button" data-game="${g.id}">` +
+                `<b>${g.name}</b><span>${g.about}</span><i>${g.keys}</i></button>`).join('') +
+            '</div></div></div>';
+        box.addEventListener('click', (e) => {
+            const card = e.target.closest('.pc-game-card');
+            if (card) playGame(GAMES.find((g) => g.id === card.dataset.game));
+            else if (e.target.closest('.pc-game-back')) showGameMenu();
+            else if (e.target === box || e.target.closest('.pc-game-close')) closeGame();
+        });
+        mountGameBox(box);
+        showGameMenu();
+    }
+    // Puts a window (games or room guide) over the room. closeGame() removes it.
+    function mountGameBox(box) {
+        overlay.appendChild(box);
+        game.box = box;
+        overlay.classList.add('is-gaming');
+        root.classList.add('is-pc-game');
+        if (cursorEl) cursorEl.classList.remove('is-hover');
+        // The window covers the room, so stop drawing the room until it closes.
+        renderer.setAnimationLoop(null);
+    }
+    // Opens the room guide: the same list as the wall poster, in readable size.
+    function openGuide() {
+        if (game.open || entering || finished) return;
+        if (cvBot) cvBot.close();
+        game.open = true;
+        const box = document.createElement('div');
+        box.className = 'pc-game';
+        box.innerHTML =
+            '<div class="pc-game-win pc-guide-win" role="dialog" aria-label="Room guide">' +
+            '<div class="pc-game-head"><span class="pc-game-title">ROOM_GUIDE.txt</span>' +
+            '<span class="pc-game-esc">ESC TO CLOSE</span>' +
+            '<button class="pc-game-close" type="button" aria-label="Close the room guide">X</button></div>' +
+            '<ol class="pc-guide-list">' +
+            GUIDE.map(([name, what, color]) => `<li><i style="background:${color}"></i><b>${name}</b><span>${what}</span></li>`).join('') +
+            '</ol></div>';
+        box.addEventListener('click', (e) => {
+            if (e.target === box || e.target.closest('.pc-game-close')) closeGame();
+        });
+        mountGameBox(box);
+        box.querySelector('.pc-game-close').focus();
+    }
+    function closeGame() {
+        if (!game.open) return;
+        game.open = false;
+        game.box.remove();
+        game.box = null;
+        overlay.classList.remove('is-gaming');
+        root.classList.remove('is-pc-game');
+        if (!finished && !document.hidden) { clock.getDelta(); renderer.setAnimationLoop(tick); }
+    }
 
     /* ================================================================ */
     /* Music: the bookcase speaker plays Nutshell (Alice in Chains)      */
@@ -1609,14 +1821,18 @@ async function boot() {
         if (target === 'speaker') toggleMusic();
         else if (target === 'bot') { if (cvBot) cvBot.toggle(); }
         else if (target === 'plant') waterPlant();
+        else if (target === 'game') openGame();
+        else if (target === 'guide') openGuide();
         else if (target === 'monitor') enter();
     });
     on(document, 'mouseleave', () => { pointer.overCanvas = false; });
     on(skipBtn, 'click', () => enter());
     on(window, 'keydown', (e) => {
         // Esc closes the chat first; a second Esc skips the intro.
-        if (e.key === 'Escape' && cvBot && cvBot.isOpen) cvBot.close();
+        if (e.key === 'Escape' && game.open) closeGame();
+        else if (e.key === 'Escape' && cvBot && cvBot.isOpen) cvBot.close();
         else if (e.key === 'Escape') finish({ fade: true });
+        else if (game.open) return;
         else if ((e.key === 'Enter' || e.key === ' ') && e.target === document.body) {
             e.preventDefault();
             enter();
@@ -1739,6 +1955,7 @@ async function boot() {
         updateMusic(dt, t);
         updateFigurine(dt, t);
         updatePlant(dt);
+        updatePad(dt, t, hue);
 
         if (entering) {
             const p = clamp((performance.now() - entering.t0) / 1600, 0, 1);
@@ -1783,7 +2000,11 @@ async function boot() {
             fig.hot = botHot;
             const plantHot = target === 'plant';
             water.hot = plantHot;
-            const anyHot = hot || spkHot || botHot || plantHot;
+            const gameHot = target === 'game';
+            padState.hot = gameHot;
+            const guideHot = target === 'guide';
+            guide.scale.setScalar(lerp(guide.scale.x, guideHot ? 1.06 : 1, k * 2));
+            const anyHot = hot || spkHot || botHot || plantHot || gameHot || guideHot;
             const blink = Math.floor(t / 0.53) % 2 === 0;
             if (hot !== screenState.hot || blink !== screenState.blink) {
                 screenState.hot = hot;
@@ -1802,6 +2023,8 @@ async function boot() {
                         else if (water.bloom >= 0) hint.textContent = `> IT FLOWERED! ${verb} TO WATER AGAIN`;
                         else hint.textContent = `> ${verb} TO WATER THE PLANT`;
                     }
+                    else if (gameHot) hint.textContent = `> ${verb} TO PLAY GAMES`;
+                    else if (guideHot) hint.textContent = `> ${verb} TO READ THE ROOM GUIDE`;
                     else if (botHot) hint.textContent = `> ${verb} TO ${fig.open ? 'CLOSE THE' : 'OPEN THE'} CHAT`;
                     else if (hot) hint.textContent = `> ${verb} TO BOOT`;
                     // Until the first swipe, alternate with a pan hint on narrow screens.
@@ -1837,7 +2060,7 @@ async function boot() {
     }
 
     on(document, 'visibilitychange', () => {
-        if (document.hidden) renderer.setAnimationLoop(null);
+        if (document.hidden || game.open) renderer.setAnimationLoop(null);
         else { clock.getDelta(); renderer.setAnimationLoop(tick); }
     });
     // Compile shaders before the first visible frame to avoid a stutter.
@@ -1864,6 +2087,7 @@ async function boot() {
         renderer.dispose();
         renderer.forceContextLoss();
         if (cursorEl) cursorEl.classList.remove('is-hover');
+        root.classList.remove('is-pc-game');
         overlay.remove();
     };
 }

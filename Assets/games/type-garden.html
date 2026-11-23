@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Garden</title>
+<style>
+  :root {
+    --ink: #1f2a1c;
+    --paper: #fbf6e6;
+    --soil: #5a3d28;
+    --leaf: #3f8f3a;
+    --weed: #5b2a6e;
+    --warn: #d6423a;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #2c2118;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 1100px;
+    margin: 0 auto;
+    background: var(--paper);
+  }
+  #hud {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    padding: 8px 16px;
+    font-size: 14px;
+    background: var(--paper);
+    border-bottom: 2px solid var(--ink);
+  }
+  #hud b { font-family: var(--mono); font-size: 16px; }
+  #hearts { margin-left: auto; font-size: 20px; letter-spacing: 3px; color: var(--warn); }
+  #hearts .lost { color: #cfc6ac; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #c { display: block; width: 100%; height: 100%; }
+  #overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(31, 42, 28, 0.55);
+    padding: 16px;
+  }
+  #overlay.hidden { display: none; }
+  #card {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 22px 26px;
+    max-width: 440px;
+    width: 100%;
+    text-align: center;
+  }
+  #card h1 { margin: 0 0 10px; font-size: 30px; letter-spacing: 1px; }
+  #card p { margin: 6px 0; line-height: 1.45; font-size: 15px; }
+  #card .cmd {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    border: 2px dashed var(--ink);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .done { color: var(--leaf); }
+  footer {
+    border-top: 2px solid var(--ink);
+    background: var(--paper);
+    padding: 10px 16px 12px;
+  }
+  #rack { display: flex; gap: 10px; }
+  .packet {
+    flex: 1;
+    min-width: 0;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    background: #fff;
+    padding: 6px 8px;
+    text-align: center;
+    transition: opacity 0.15s;
+  }
+  .packet.full { opacity: 0.4; }
+  .packet.active { background: #e9f6df; }
+  .packet .tier { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #6b6a55; }
+  .packet .word {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: clamp(14px, 3.6vw, 20px);
+    white-space: nowrap;
+  }
+  .packet .pts { font-size: 11px; color: #6b6a55; }
+  #typer {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 9px 12px;
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 2px;
+    color: var(--ink);
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    outline: none;
+  }
+  #typer:focus { box-shadow: 3px 3px 0 var(--ink); }
+  #typer.shake { animation: shake 0.18s; }
+  @keyframes shake {
+    25% { transform: translateX(-5px); border-color: var(--warn); }
+    75% { transform: translateX(5px); border-color: var(--warn); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div>Score <b id="score">0</b></div>
+    <div>Level <b id="level">1</b></div>
+    <div>Streak <b id="streak">x1.0</b></div>
+    <div id="hearts" aria-label="lives"></div>
+  </header>
+
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="overlay"><div id="card"></div></div>
+  </div>
+
+  <footer>
+    <div id="rack"></div>
+    <input id="typer" type="text" inputmode="text" autocomplete="off" autocorrect="off"
+           autocapitalize="off" spellcheck="false" placeholder="type here" aria-label="type words here">
+  </footer>
+</div>
+
+<script>
+// ---------- words ----------
+const SEEDS = (
+  "sun bud dew bee sap pod mud fig pea oak ivy elm hay nut yam ash fir log web ant hoe " +
+  "leaf root seed stem rain moss fern lily rose herb soil vine bulb tree twig bark pond kale mint sage plum pear corn bean beet dill iris wasp moth worm " +
+  "bloom petal tulip daisy grass shrub maple birch cedar basil thyme onion berry peach lemon mango olive hedge mulch spade water earth stalk grove lilac poppy pansy aster acorn robin finch " +
+  "garden flower sprout branch meadow orchid violet clover nectar pollen tomato carrot radish pepper garlic ginger walnut almond cherry orange willow spruce bamboo cactus trowel shovel zinnia dahlia " +
+  "blossom harvest compost orchard trellis pumpkin spinach lettuce parsley cabbage avocado apricot coconut cypress juniper heather jasmine begonia petunia rhubarb mustard sunbeam rainbow dewdrop ladybug cricket sparrow " +
+  "sunlight greenery seedling wildlife hedgerow lavender rosemary marigold daffodil hyacinth magnolia geranium snowdrop bluebell foxglove primrose zucchini eggplant cucumber broccoli mushroom chestnut hazelnut mulberry woodland raindrop backyard birdbath pinecone " +
+  "sunflower buttercup dandelion evergreen perennial artichoke asparagus blueberry raspberry cranberry pineapple tangerine nectarine persimmon butterfly dragonfly earthworm germinate hydrangea carnation columbine " +
+  "greenhouse strawberry watermelon blackberry gooseberry grapefruit wildflower snapdragon nasturtium delphinium periwinkle wheelbarrow cauliflower honeysuckle pomegranate"
+).split(" ");
+
+const WEEDS = (
+  "rot bug nip jab zap hex vex mar " +
+  "burr mold pest slug gnaw grab dock tare " +
+  "thorn creep choke sting spike snarl briar vetch " +
+  "nettle tangle wither spurge dodder blight mildew fungus aphids canker " +
+  "bramble thistle prickle ragweed hogweed burdock pigweed " +
+  "strangle knotweed bindweed"
+).split(" ");
+
+const TIERS = [
+  { name: "small seed", lo: 3, hi: 4 },
+  { name: "medium seed", lo: 5, hi: 6 },
+  { name: "big seed", lo: 7, hi: 11 },
+];
+const PLOTS = 6;
+const MAX_HEARTS = 3;
+
+// ---------- state ----------
+let mode = "menu";          // "menu" | "play" | "over"
+let buffer = "";
+let score = 0, hearts = MAX_HEARTS, harvests = 0, streak = 0;
+let plots = new Array(PLOTS).fill(null);
+let seeds = ["", "", ""];
+let weedTimer = 5;
+let particles = [], floats = [];
+let clock = 0;
+let best = 0;
+try { best = Number(localStorage.getItem("typeGardenBest")) || 0; } catch (e) {}
+
+const $ = (id) => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+const typer = $("typer"), rack = $("rack"), overlay = $("overlay"), card = $("card");
+
+const level = () => 1 + Math.floor(harvests / 4);
+const mult = () => Math.min(3, 1 + streak * 0.1);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ---------- targets: the words you can type right now ----------
+function targets() {
+  if (mode === "menu") return [{ word: "grow", kind: "cmd" }];
+  if (mode === "over") return [{ word: "again", kind: "cmd" }];
+  const t = [];
+  seeds.forEach((w, i) => { if (w) t.push({ word: w, kind: "seed", i }); });
+  plots.forEach((p, i) => { if (p && p.weed) t.push({ word: p.weed.word, kind: "weed", i }); });
+  return t;
+}
+
+// Every word on screen starts with a different letter. The first key picks the word.
+function pickWord(list, lo, hi) {
+  const used = new Set(targets().map((t) => t.word[0]));
+  const pool = list.filter((w) => w.length >= lo && w.length <= hi);
+  const free = pool.filter((w) => !used.has(w[0]));
+  const from = free.length ? free : pool;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
+function checkBuffer() {
+  if (buffer && !targets().some((t) => t.word.startsWith(buffer))) {
+    buffer = "";
+    typer.value = "";
+  }
+}
+
+// ---------- game flow ----------
+function startGame() {
+  mode = "play";
+  score = 0; hearts = MAX_HEARTS; harvests = 0; streak = 0;
+  plots = new Array(PLOTS).fill(null);
+  particles = []; floats = [];
+  weedTimer = 6;
+  seeds = ["", "", ""];
+  TIERS.forEach((t, i) => { seeds[i] = pickWord(SEEDS, t.lo, t.hi); });
+  overlay.classList.add("hidden");
+  renderDom();
+}
+
+function gameOver() {
+  mode = "over";
+  buffer = ""; typer.value = "";
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem("typeGardenBest", String(best)); } catch (e) {}
+  }
+  showCard();
+}
+
+function showCard() {
+  overlay.classList.remove("hidden");
+  if (mode === "menu") {
+    card.innerHTML =
+      "<h1>Type Garden</h1>" +
+      "<p>Type a seed word to plant it. Longer words grow bigger flowers and score more.</p>" +
+      "<p>Weeds type their own word. Type it first to pull the weed.</p>" +
+      "<p>You lose a heart for each plant a weed kills.</p>" +
+      '<div class="cmd" id="cmd"></div>' +
+      (best ? "<p>Best: " + best + "</p>" : "");
+  } else {
+    card.innerHTML =
+      "<h1>Garden lost</h1>" +
+      "<p>Score: <b>" + score + "</b></p>" +
+      "<p>Best: <b>" + best + "</b></p>" +
+      "<p>Flowers harvested: " + harvests + "</p>" +
+      '<div class="cmd" id="cmd"></div>';
+  }
+  renderDom();
+}
+
+function plotX(i, W) { return (W * (i + 0.5)) / PLOTS; }
+
+function addFloat(i, text, color) {
+  floats.push({ i, text, color, t: 0 });
+}
+
+function burst(i, yFrac, color, n) {
+  for (let k = 0; k < n; k++) {
+    particles.push({
+      i, yFrac, dx: 0, dy: 0,
+      vx: rand(-90, 90), vy: rand(-160, -30),
+      life: rand(0.5, 1.1), t: 0, color, r: rand(2, 5),
+    });
+  }
+}
+
+function complete(hit) {
+  if (hit.kind === "cmd") { startGame(); return; }
+
+  if (hit.kind === "seed") {
+    const idx = plots.findIndex((p) => p === null);
+    if (idx === -1) { addFloat(2, "no free plot", "#d6423a"); return; }
+    const w = hit.word;
+    let hue = 0;
+    for (const ch of w) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+    plots[idx] = {
+      word: w, len: w.length, growth: 0, growTime: 4 + w.length * 1.3,
+      hue, state: "grow", t: 0, weed: null, sway: rand(0, 6),
+    };
+    streak++;
+    score += Math.round(w.length * mult());
+    seeds[hit.i] = "";
+    seeds[hit.i] = pickWord(SEEDS, TIERS[hit.i].lo, TIERS[hit.i].hi);
+    burst(idx, 0, "#8a6a4a", 8);
+    return;
+  }
+
+  if (hit.kind === "weed") {
+    const p = plots[hit.i];
+    const pts = Math.round(p.weed.word.length * 5 * mult());
+    p.weed = null;
+    streak++;
+    score += pts;
+    addFloat(hit.i, "+" + pts, "#5b2a6e");
+    burst(hit.i, 0.1, "#7d3f96", 14);
+  }
+}
+
+function miss() {
+  streak = 0;
+  typer.classList.remove("shake");
+  void typer.offsetWidth;
+  typer.classList.add("shake");
+}
+
+// ---------- input ----------
+typer.addEventListener("input", () => {
+  const v = typer.value.toLowerCase().replace(/[^a-z]/g, "");
+  if (v === "") { buffer = ""; typer.value = ""; renderDom(); return; }
+  const hit = targets().find((t) => t.word.startsWith(v));
+  if (!hit) {
+    if (v.length > buffer.length) miss();
+    typer.value = buffer;
+    renderDom();
+    return;
+  }
+  buffer = v;
+  if (hit.word === v) { buffer = ""; complete(hit); }
+  typer.value = buffer;
+  renderDom();
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { buffer = ""; typer.value = ""; renderDom(); }
+  if (document.activeElement !== typer) typer.focus();
+});
+document.addEventListener("pointerdown", () => setTimeout(() => typer.focus(), 0));
+
+// ---------- update ----------
+function update(dt) {
+  clock += dt;
+  particles.forEach((q) => { q.t += dt; q.dx += q.vx * dt; q.dy += q.vy * dt; q.vy += 260 * dt; });
+  particles = particles.filter((q) => q.t < q.life);
+  floats.forEach((f) => { f.t += dt; });
+  floats = floats.filter((f) => f.t < 1.2);
+
+  if (mode !== "play") return;
+
+  const lv = level();
+  const weedSpeed = Math.min(4, 0.8 + lv * 0.15);   // letters per second
+
+  for (let i = 0; i < PLOTS; i++) {
+    const p = plots[i];
+    if (!p) continue;
+
+    if (p.state === "grow") {
+      if (p.weed) {
+        const w = p.weed;
+        if (w.delay > 0) w.delay -= dt;
+        else w.progress += weedSpeed * dt;
+        if (w.progress >= w.word.length) {
+          p.weed = null;
+          p.state = "wilt";
+          p.t = 0;
+          hearts--;
+          streak = 0;
+          addFloat(i, "lost", "#d6423a");
+          checkBuffer();
+          if (hearts <= 0) { gameOver(); return; }
+        }
+      } else {
+        p.growth += dt / p.growTime;
+        if (p.growth >= 1) { p.growth = 1; p.state = "bloom"; p.t = 0; }
+      }
+    } else if (p.state === "bloom") {
+      p.t += dt;
+      if (p.t > 0.8) {
+        const pts = Math.round(p.len * p.len * mult());
+        score += pts;
+        harvests++;
+        addFloat(i, "+" + pts, "#2f7a2b");
+        burst(i, 1, "hsl(" + p.hue + " 80% 60%)", 10 + p.len * 2);
+        plots[i] = null;
+      }
+    } else if (p.state === "wilt") {
+      p.t += dt;
+      if (p.t > 1.3) plots[i] = null;
+    }
+  }
+
+  weedTimer -= dt;
+  if (weedTimer <= 0) {
+    const maxWeeds = Math.min(4, 1 + Math.floor(lv / 2));
+    const active = plots.filter((p) => p && p.weed).length;
+    const open = [];
+    plots.forEach((p, i) => { if (p && p.state === "grow" && !p.weed && p.growth < 0.85) open.push(i); });
+    if (open.length && active < maxWeeds) {
+      const i = open[Math.floor(Math.random() * open.length)];
+      const hi = Math.min(8, 4 + Math.floor(lv / 2));
+      plots[i].weed = { word: pickWord(WEEDS, 3, hi), progress: 0, delay: 0.9 };
+      weedTimer = Math.max(1.8, 6 - lv * 0.45) * rand(0.7, 1.3);
+    } else {
+      weedTimer = 1;
+    }
+  }
+}
+
+// ---------- DOM render (HUD, seed rack, card) ----------
+function esc(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+function splitWord(w) {
+  const n = buffer && w.startsWith(buffer) ? buffer.length : 0;
+  return '<span class="done">' + esc(w.slice(0, n)) + "</span>" + esc(w.slice(n));
+}
+
+let lastDom = "";
+function renderDom() {
+  const full = plots.every((p) => p !== null);
+  const key = [mode, buffer, score, hearts, harvests, streak, seeds.join(","), full].join("|");
+  if (key === lastDom) return;
+  lastDom = key;
+
+  $("score").textContent = score;
+  $("level").textContent = level();
+  $("streak").textContent = "x" + mult().toFixed(1);
+  let h = "";
+  for (let i = 0; i < MAX_HEARTS; i++) h += i < hearts ? "♥" : '<span class="lost">♥</span>';
+  $("hearts").innerHTML = h;
+
+  rack.innerHTML = TIERS.map((t, i) => {
+    const w = seeds[i] || "";
+    const active = w && buffer && w.startsWith(buffer);
+    return (
+      '<div class="packet' + (full ? " full" : "") + (active ? " active" : "") + '">' +
+      '<div class="tier">' + t.name + "</div>" +
+      '<div class="word">' + (w ? splitWord(w) : "&nbsp;") + "</div>" +
+      '<div class="pts">' + (w ? "harvest +" + w.length * w.length : "&nbsp;") + "</div></div>"
+    );
+  }).join("");
+
+  const cmd = $("cmd");
+  if (cmd) cmd.innerHTML = "type " + splitWord(mode === "menu" ? "grow" : "again");
+}
+
+// ---------- canvas render ----------
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function plantHeight(p, gy) {
+  const avail = Math.max(60, gy - 70);
+  const full = avail * (0.3 + 0.7 * Math.min(1, (p.len - 3) / 8));
+  const g = p.growth;
+  return full * (1 - (1 - g) * (1 - g));   // ease out
+}
+
+function drawPlant(p, x, gy) {
+  const h = Math.max(4, plantHeight(p, gy));
+  let tipX = x + Math.sin(clock * 1.3 + p.sway) * 4;
+  let tipY = gy - h;
+  let alpha = 1;
+  let stem = "#3f8f3a", leaf = "#55a84a";
+
+  if (p.state === "wilt") {
+    const k = Math.min(1, p.t / 0.9);
+    tipX = x + h * 0.55 * k;
+    tipY = gy - h * (1 - 0.6 * k);
+    alpha = 1 - Math.max(0, (p.t - 0.8) / 0.5);
+    stem = "#8a7a45"; leaf = "#a08c4c";
+  }
+  const cx = x - (tipX - x) * 0.4, cy = gy - h * 0.6;
+  const pt = (u) => ({
+    x: (1 - u) * (1 - u) * x + 2 * (1 - u) * u * cx + u * u * tipX,
+    y: (1 - u) * (1 - u) * gy + 2 * (1 - u) * u * cy + u * u * tipY,
+  });
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, alpha);
+
+  // stem
+  ctx.strokeStyle = stem;
+  ctx.lineWidth = 3 + p.len * 0.25;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, gy);
+  ctx.quadraticCurveTo(cx, cy, tipX, tipY);
+  ctx.stroke();
+
+  // leaves
+  const n = Math.floor(h / 28);
+  ctx.fillStyle = leaf;
+  for (let k = 1; k <= n; k++) {
+    const q = pt(k / (n + 1));
+    const side = k % 2 ? 1 : -1;
+    const size = 7 + p.len * 0.7;
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    ctx.rotate(side * 0.6);
+    ctx.beginPath();
+    ctx.ellipse(side * size, 0, size, size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // bud or flower
+  if (p.growth < 0.8) {
+    ctx.fillStyle = leaf;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 3 + p.len * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const open = Math.min(1, (p.growth - 0.8) / 0.2);
+    const pulse = p.state === "bloom" ? 1 + 0.18 * Math.sin(p.t * 16) : 1;
+    const r = (6 + p.len * 1.7) * open * pulse;
+    const petals = Math.max(5, p.len);
+    ctx.fillStyle = p.state === "wilt" ? "#b09a66" : "hsl(" + p.hue + " 78% 62%)";
+    for (let k = 0; k < petals; k++) {
+      const a = (k / petals) * Math.PI * 2 + clock * 0.3;
+      ctx.save();
+      ctx.translate(tipX, tipY);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.ellipse(r * 0.75, 0, r * 0.6, r * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = "#f6c945";
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, Math.max(2, r * 0.35), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // weed vines climb the stem as the weed types
+  if (p.weed) {
+    const frac = Math.min(1, p.weed.progress / p.weed.word.length);
+    const top = Math.max(14, h * (0.15 + 0.85 * frac));
+    ctx.strokeStyle = "#5b2a6e";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    for (let v = 0; v < 3; v++) {
+      ctx.beginPath();
+      ctx.moveTo(x + (v - 1) * 9, gy);
+      for (let s = 7; s <= top; s += 7) {
+        const u = Math.min(1, s / Math.max(h, 1));
+        const q = pt(u);
+        const off = ((s / 7 + v) % 2 ? 1 : -1) * (5 + v * 2);
+        ctx.lineTo(q.x + off, gy - s);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  return { h, tipX, tipY };
+}
+
+function drawBubble(p, i, x, gy, W) {
+  const w = p.weed;
+  const word = w.word;
+  ctx.font = "bold 15px " + getComputedStyle(document.documentElement).getPropertyValue("--mono");
+  const cw = ctx.measureText("m").width;
+  const bw = word.length * cw + 18, bh = 34;
+  const h = plantHeight(p, gy);
+  let bx = Math.min(W - bw - 4, Math.max(4, x - bw / 2));
+  let by = Math.max(6, gy - h - 58 - (i % 2) * 30);
+
+  ctx.fillStyle = "#3b1a49";
+  rr(bx, by, bw, bh, 8);
+  ctx.fill();
+  // pointer
+  ctx.beginPath();
+  ctx.moveTo(x - 6, by + bh - 1);
+  ctx.lineTo(x + 6, by + bh - 1);
+  ctx.lineTo(x, by + bh + 8);
+  ctx.closePath();
+  ctx.fill();
+
+  const typed = buffer && word.startsWith(buffer) ? buffer.length : 0;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  for (let k = 0; k < word.length; k++) {
+    ctx.fillStyle = k < typed ? "#9be37f" : "#ffffff";
+    ctx.fillText(word[k], bx + 9 + k * cw, by + 14);
+  }
+  // red bar: how far the weed has typed
+  const frac = Math.min(1, w.progress / word.length);
+  ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.fillRect(bx + 9, by + 25, bw - 18, 4);
+  ctx.fillStyle = "#ff5a4f";
+  ctx.fillRect(bx + 9, by + 25, (bw - 18) * frac, 4);
+}
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const gy = H * 0.8;
+
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, gy);
+  sky.addColorStop(0, "#9fd8ee");
+  sky.addColorStop(1, "#e9f6e1");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // sun
+  ctx.fillStyle = "#ffe27a";
+  ctx.beginPath();
+  ctx.arc(W - 70, 60, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  // hills
+  ctx.fillStyle = "#b9dca0";
+  ctx.beginPath();
+  ctx.ellipse(W * 0.25, gy + 10, W * 0.45, 70, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = "#a6d08c";
+  ctx.beginPath();
+  ctx.ellipse(W * 0.8, gy + 10, W * 0.4, 50, 0, Math.PI, 0);
+  ctx.fill();
+
+  // ground
+  ctx.fillStyle = "#6b4a31";
+  ctx.fillRect(0, gy, W, H - gy);
+  ctx.fillStyle = "#5fae4e";
+  ctx.fillRect(0, gy - 4, W, 8);
+
+  // plots
+  for (let i = 0; i < PLOTS; i++) {
+    const x = plotX(i, W);
+    ctx.fillStyle = "#4a3120";
+    ctx.beginPath();
+    ctx.ellipse(x, gy + 10, Math.min(46, W / PLOTS / 2 - 6), 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // plants, then bubbles on top
+  for (let i = 0; i < PLOTS; i++) if (plots[i]) drawPlant(plots[i], plotX(i, W), gy);
+  for (let i = 0; i < PLOTS; i++) if (plots[i] && plots[i].weed) drawBubble(plots[i], i, plotX(i, W), gy, W);
+
+  // particles
+  for (const q of particles) {
+    const p = plots[q.i];
+    const baseY = gy - (q.yFrac ? q.yFrac * (gy - 110) * 0.6 : 0);
+    ctx.globalAlpha = 1 - q.t / q.life;
+    ctx.fillStyle = q.color;
+    ctx.beginPath();
+    ctx.arc(plotX(q.i, W) + q.dx, baseY + q.dy, q.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // floating score text
+  ctx.font = "bold 20px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const f of floats) {
+    ctx.globalAlpha = 1 - f.t / 1.2;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = f.color;
+    ctx.lineWidth = 4;
+    const y = gy - 90 - f.t * 50;
+    ctx.strokeText(f.text, plotX(f.i, W), y);
+    ctx.fillText(f.text, plotX(f.i, W), y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  update(dt);
+  renderDom();
+  draw();
+  requestAnimationFrame(frame);
+}
+
+showCard();
+typer.focus();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

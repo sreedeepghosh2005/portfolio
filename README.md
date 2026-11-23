@@ -51,6 +51,7 @@ Vision    : Technology should feel powerful, not ordinary
 ├── Assets/
 │   ├── css/             # animations.css & pc-intro.css
 │   ├── js/              # animations.js & pc-intro.js
+│   ├── games/           # type-garden.html & redline-coast.html (opened from the 3D controller)
 │   ├── images/          # Project thumbnails & Avatar
 │   └── Resume/          # CV PDF file (SreedeepResume.pdf)
 ├── index.html           # Main Entry Point
