@@ -1,0 +1,143 @@
+/* Site footer, used by index.html and lets-build/index.html. Canvases: Assets/js/footer.js */
+.vfoot {
+    position: relative;
+    overflow: hidden;
+    background: #000;
+    color: #dde6ff;
+    font: 400 1rem/1.5 "Space Grotesk", system-ui, sans-serif;
+}
+
+.vfoot-bg,
+.vfoot-bg canvas,
+.vfoot-stage canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Darken the light so the text and the wordmark stay readable */
+.vfoot-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(0 0 0 / .72), rgb(0 0 0 / .62) 42%, rgb(0 0 0 / .5) 60%, rgb(0 0 0 / .5) 82%, rgb(0 0 0 / .8));
+}
+
+.vfoot-wrap {
+    position: relative;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 5rem 1.5rem 1.5rem;
+}
+
+.vfoot-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 3rem 4rem;
+}
+
+.vfoot ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vfoot a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.vfoot a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.vfoot a:focus-visible {
+    outline: 2px solid #7cc4ff;
+    outline-offset: 3px;
+}
+
+.vfoot-brand {
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.vfoot-pitch {
+    max-width: 24em;
+    margin: .75rem 0 1.5rem;
+}
+
+.vfoot-social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1.5rem;
+}
+
+.vfoot-cols {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 2rem;
+}
+
+.vfoot-social a,
+.vfoot-cols a {
+    display: inline-block;
+    padding: .25rem 0;
+}
+
+.vfoot-stage {
+    position: relative;
+    aspect-ratio: 1200 / 265;
+    margin-top: 5rem;
+}
+
+/* Hairline with end ticks above the wordmark */
+.vfoot-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 9px;
+    border: solid rgb(221 230 255 / .35);
+    border-width: 1px 1px 0;
+}
+
+.vfoot-bottom {
+    margin: 1.5rem 0 0;
+    font-size: .875rem;
+}
+
+@media (max-width: 760px) {
+    /* The links sit right on the light here */
+    .vfoot-bg::after {
+        background: linear-gradient(rgb(0 0 0 / .76), rgb(0 0 0 / .8) 76%, rgb(0 0 0 / .58) 86%, rgb(0 0 0 / .8));
+    }
+
+    .vfoot-wrap {
+        padding-top: 3.5rem;
+    }
+
+    .vfoot-top {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vfoot-cols {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .vfoot-stage {
+        margin-top: 3.5rem;
+    }
+}
+
+@media (pointer: coarse) {
+
+    .vfoot-social a,
+    .vfoot-cols a {
+        padding: .6rem 0;
+    }
+}

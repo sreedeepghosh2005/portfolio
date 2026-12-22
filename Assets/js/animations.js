@@ -360,28 +360,6 @@
         : [];
 
     /* ---------------------------------------------------------------- */
-    /* Contact form: sending state → animated confirmation               */
-    /* ---------------------------------------------------------------- */
-    const form = $('#contact-form');
-    if (form) {
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const btn = $('button[type="submit"]', form);
-            if (!btn || btn.classList.contains('is-sending')) return;
-            btn.classList.add('is-sending');
-            btn.textContent = 'TRANSMITTING...';
-            setTimeout(() => {
-                form.innerHTML =
-                    '<div class="py-20 text-center">' +
-                    '<i class="ri-checkbox-circle-fill text-6xl text-neo-green mb-4 block success-pop"></i>' +
-                    '<h3 class="text-2xl font-black uppercase success-rise">Transmission Received</h3>' +
-                    '<p class="font-mono text-sm mt-2 success-rise" style="animation-delay:.3s">' +
-                    'System response initialized. I will reach out shortly.</p></div>';
-            }, reduceMotion ? 0 : 1100);
-        });
-    }
-
-    /* ---------------------------------------------------------------- */
     /* One rAF loop for everything continuous                            */
     /* ---------------------------------------------------------------- */
     const bar = $('#progressBar');

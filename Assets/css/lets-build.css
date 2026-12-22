@@ -1,0 +1,343 @@
+/* Poster page: lets-build/index.html */
+:root {
+    --red: #f0444a;
+    --yellow: #f7e527;
+    --orange: #ee5a1c;
+    --blue: #1268bd;
+    --ink: #140605;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--red);
+    color: var(--ink);
+    font: 500 1.125rem/1.4 Cabin, "Open Sans", sans-serif;
+}
+
+/* The red paper. It clips the phone where it runs off the edge */
+.sheet {
+    position: relative;
+    overflow: clip;
+}
+
+/* Paper grain over the whole sheet, ink included */
+.sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: url(../images/lets-build/paper.webp);
+    mix-blend-mode: multiply;
+}
+
+a {
+    color: inherit;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+
+.poster {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    grid-template-areas:
+        "back   phone"
+        "title  phone"
+        "note   phone"
+        "form   phone"
+        "direct phone";
+    column-gap: 1rem;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 1.5rem 2.5rem 3rem;
+}
+
+.back {
+    grid-area: back;
+    justify-self: start;
+    padding: .5rem 0;
+    font-weight: 700;
+}
+
+.title {
+    grid-area: title;
+    margin: .5rem 0 0;
+}
+
+.title img {
+    display: block;
+    width: 100%;
+    max-width: 700px;
+    height: auto;
+}
+
+.note {
+    grid-area: note;
+    max-width: 25em;
+    margin: 2rem 0 0;
+    font-size: 1.25rem;
+}
+
+.ringed {
+    position: relative;
+    margin: 0 .3em;
+    white-space: nowrap;
+}
+
+.ringed svg {
+    position: absolute;
+    left: -14%;
+    top: -14%;
+    width: 128%;
+    height: 136%;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+    overflow: visible;
+}
+
+.ringed path {
+    vector-effect: non-scaling-stroke;
+}
+
+/* Phone */
+.phone-slot {
+    grid-area: phone;
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.phone {
+    position: sticky;
+    top: 5vh;
+    width: 118%;
+    margin-left: -9%;
+    container-type: inline-size;
+    rotate: -13deg;
+    animation: arrive .7s cubic-bezier(.2, .9, .3, 1) backwards;
+}
+
+.phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+@keyframes arrive {
+    from {
+        transform: translateY(60%) rotate(9deg);
+    }
+}
+
+.lcd {
+    position: absolute;
+    left: 25.5%;
+    top: 34.2%;
+    width: 49%;
+    height: 17%;
+    display: flex;
+    flex-direction: column;
+    color: #0d4f96;
+    font: 400 6cqw/1 "Jersey 10", monospace;
+}
+
+.lcd-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    padding-bottom: .15em;
+    border-bottom: .5cqw solid;
+}
+
+#lcd-from {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Text grows from the top, then the oldest lines scroll away */
+.lcd-text {
+    height: 4lh;
+    margin-top: .25em;
+    overflow: hidden;
+}
+
+.lcd-text p {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.lcd-text i {
+    display: inline-block;
+    width: .4em;
+    height: .7em;
+    margin-left: .1em;
+    background: currentColor;
+    animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+/* Form */
+.form {
+    grid-area: form;
+    max-width: 600px;
+    margin-top: 3rem;
+}
+
+.field {
+    margin-bottom: 1.5rem;
+}
+
+label {
+    display: block;
+    margin-bottom: .4rem;
+    font-weight: 700;
+    font-size: 1.25rem;
+}
+
+/* Yellow ink with the orange plate printed off-register, like the lettering */
+input,
+textarea {
+    display: block;
+    width: 100%;
+    padding: .8rem 1.1rem;
+    border: 0;
+    border-radius: 22px 16px 24px 14px;
+    background: var(--yellow);
+    box-shadow: -7px 5px 0 var(--orange);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.25rem;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 9rem;
+}
+
+.send {
+    padding: .85rem 1.8rem;
+    border: 0;
+    border-radius: 24px 16px 26px 18px;
+    background: var(--blue);
+    color: #fff;
+    font: 700 1.375rem/1.2 Cabin, "Open Sans", sans-serif;
+    cursor: pointer;
+}
+
+.send:hover {
+    background: #0d4f96;
+}
+
+.send:active {
+    transform: translate(-3px, 2px);
+}
+
+.hint {
+    margin: .9rem 0 0;
+}
+
+.after:not(:empty) {
+    margin-top: 1.5rem;
+    padding-top: 1.2rem;
+    border-top: 2px solid var(--ink);
+}
+
+.after p {
+    margin: 0 0 .5rem;
+}
+
+.after button {
+    padding: .4rem 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.direct {
+    grid-area: direct;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1.5rem;
+    max-width: 600px;
+    margin-top: 3.5rem;
+    font-style: normal;
+    font-weight: 700;
+}
+
+.direct a {
+    padding: .3rem 0;
+}
+
+@media (max-width: 820px) {
+    .poster {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "back   back"
+            "title  title"
+            "note   phone"
+            "form   form"
+            "direct direct";
+        padding: .75rem 1.25rem 2.5rem;
+    }
+
+    .title img {
+        max-width: none;
+    }
+
+    .note {
+        margin: 1.25rem 0 2rem;
+        font-size: 1.125rem;
+    }
+
+    /* The form's top edge crops the phone */
+    .phone-slot {
+        min-height: 66vw;
+        margin: -3vw -1.25rem 0 0;
+        clip-path: inset(-20vw -10vw 0 -10vw);
+    }
+
+    .phone {
+        position: absolute;
+        top: 0;
+        left: 4%;
+        width: 100%;
+        margin: 0;
+    }
+
+    .form {
+        max-width: none;
+        margin-top: 0;
+        padding-top: 1.75rem;
+        border-top: 2px solid var(--ink);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .phone,
+    .lcd-text i {
+        animation: none;
+    }
+}
